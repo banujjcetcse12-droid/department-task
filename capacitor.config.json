@@ -1,0 +1,6 @@
+{
+  "appId": "in.dept.tasks",
+  "appName": "Dept Tasks",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Dept Tasks</string>
+    <string name="title_activity_main">Dept Tasks</string>
+    <string name="package_name">in.dept.tasks</string>
+    <string name="custom_url_scheme">in.dept.tasks</string>
+</resources>

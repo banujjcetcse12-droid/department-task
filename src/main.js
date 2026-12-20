@@ -1,0 +1,55 @@
+import { S, loadMe, sb } from './api.js';
+import { login, changePassword } from './v_auth.js';
+import { hodHome, work, duties, facultyList, facultyForm } from './v_hod.js';
+import { facHome, addTask, facDuties } from './v_fac.js';
+import { taskDetail, dutyDetail, reports } from './v_shared.js';
+import { esc } from './ui.js';
+
+const app = document.getElementById('app');
+const R = (pat, fn, roles) => ({ keys: pat.split('/').filter(Boolean), fn, roles });
+const routes = [
+  R('/login', login), R('/change-password', changePassword, ['hod', 'faculty']),
+  R('/', (p) => (S.me.role === 'hod' ? hodHome(p) : facHome(p)), ['hod', 'faculty']),
+  R('/work', work, ['hod']), R('/duties', (p) => (S.me.role === 'hod' ? duties(p) : facDuties(p)), ['hod', 'faculty']),
+  R('/reports', reports, ['hod', 'faculty']),
+  R('/faculty', facultyList, ['hod']), R('/faculty/:id', facultyForm, ['hod']),
+  R('/task/:id', taskDetail, ['hod', 'faculty']), R('/duty/:id', dutyDetail, ['hod', 'faculty']),
+  R('/add', addTask, ['faculty']),
+];
+
+function match(path) {
+  const parts = path.split('/').filter(Boolean);
+  for (const r of routes) {
+    if (r.keys.length !== parts.length) continue;
+    const params = {};
+    if (r.keys.every((k, i) => (k[0] === ':' ? ((params[k.slice(1)] = decodeURIComponent(parts[i])), true) : k === parts[i]))) return { r, params };
+  }
+  return null;
+}
+
+let token = 0;
+async function render() {
+  const my = ++token;
+  const raw = location.hash.slice(1) || '/';
+  const [path, qs = ''] = raw.split('?');
+  const q = Object.fromEntries(new URLSearchParams(qs));
+  if (!S.me) await loadMe();
+  const m = match(path) || match('/');
+  if (path !== '/login' && !S.me) { sessionStorage.setItem('next', '#' + raw); location.hash = '#/login'; return; }
+  if (path === '/login' && S.me) { location.hash = '#/'; return; }
+  if (S.me && S.me.must_change_password && path !== '/change-password') { location.hash = '#/change-password'; return; }
+  if (m.r.roles && !m.r.roles.includes(S.me.role)) { location.hash = '#/'; return; }
+  app.innerHTML = '<div class="empty" style="padding-top:120px">Loading…</div>';
+  try {
+    const v = await m.r.fn({ ...m.params, q });
+    if (my !== token) return;
+    app.innerHTML = v.html; window.scrollTo(0, 0);
+    v.bind && v.bind(app);
+  } catch (e) {
+    if (my !== token) return;
+    app.innerHTML = `<div class="pad" style="padding-top:80px"><div class="err" role="alert">${esc(e.message || 'Something went wrong')}</div><a class="btn sec" href="#/">Go home</a></div>`;
+  }
+}
+window.addEventListener('hashchange', render);
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { S.me = null; } });
+render();
