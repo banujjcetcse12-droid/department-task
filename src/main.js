@@ -5,6 +5,9 @@ import { approvals, pendingBanner } from './v_appr.js';
 import { facHome, addTask, facDuties } from './v_fac.js';
 import { taskDetail, dutyDetail, reports } from './v_shared.js';
 import { esc } from './ui.js';
+import { initNativeAuth } from './native.js';
+import './style.css';
+import './compact.css';
 
 const app = document.getElementById('app');
 const LOGO_FB = 'https://raw.githubusercontent.com/banujjcetcse12-droid/department-task/dev/public/logo.png';
@@ -58,6 +61,7 @@ async function render() {
     app.innerHTML = `<div class="pad" style="padding-top:80px"><div class="err" role="alert">${esc(e.message || 'Something went wrong')}</div><a class="btn sec" href="#/">Go home</a></div>`;
   }
 }
+initNativeAuth();
 window.addEventListener('hashchange', render);
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { S.me = null; } });
 render();

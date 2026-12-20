@@ -1,0 +1,38 @@
+.top{padding:calc(10px + env(safe-area-inset-top)) 14px 6px}
+.top h1{font-size:18px}
+.top .sub{font-size:12px;margin-top:1px}
+.pad{padding:0 14px;gap:10px}
+.stack{gap:9px}.stack.s10{gap:6px}
+h2{font-size:14px}
+.card{padding:11px 12px;border-radius:12px}
+.card.tight{padding:8px 11px}
+.ttl{font-size:14px}
+.mut{font-size:12px}
+.meta{padding:8px 0;font-size:13px}
+input,select{height:42px;border-radius:10px;font-size:14px;padding:0 12px}
+textarea{min-height:72px;padding:9px 12px;font-size:14px}
+label.l,.l{font-size:12px;margin-bottom:4px}
+.btn{height:42px;font-size:14px;border-radius:10px}
+.btn.sm{height:38px;font-size:12.5px;padding:0 10px}
+.chip{padding:3px 8px;font-size:11px}
+.pill{height:38px;padding:0 13px;font-size:12.5px}
+.seg button{height:38px;font-size:13px}
+.cal button{height:38px;font-size:13px}
+.banner{padding:9px 12px;border-radius:12px}
+.grid2,.grid3{gap:7px}
+.grid2:has(>.stat){grid-template-columns:repeat(4,minmax(0,1fr))}
+.stat{padding:7px 3px!important;text-align:center;border-radius:10px}
+.stat b{font-size:19px}
+.stat span{font-size:10.5px;line-height:1.15;display:block}
+.grid2:has(>a.btn){grid-template-columns:repeat(4,minmax(0,1fr))}
+.grid2>a.btn{height:40px!important;font-size:12px;padding:0 3px;line-height:1.1;text-align:center;border-radius:10px}
+nav.bar>div{height:56px}
+nav.bar a{font-size:11px;gap:2px}
+.fab{height:46px;font-size:14px;padding:0 18px;bottom:calc(70px + env(safe-area-inset-bottom))}
+.hero{padding:calc(18px + env(safe-area-inset-top)) 16px 22px}
+.hero-card{padding:10px 14px}
+.hero-dept{font-size:13px;margin-top:10px}
+.brandbar{margin:calc(8px + env(safe-area-inset-top)) 12px 0;padding:6px 10px;gap:8px;border-radius:12px}
+.brandbar img{height:30px}
+.brandbar span{font-size:11px;padding-left:8px}
+.empty{padding:14px 0}

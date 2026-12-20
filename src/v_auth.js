@@ -1,4 +1,5 @@
 import { S, signIn, signInGoogle, signOut, isNative, sb } from './api.js';
+import { nativeGoogle } from './native.js';
 import { $, icon, toast, esc } from './ui.js';
 
 export async function login() {
@@ -11,13 +12,13 @@ export async function login() {
 <div><label class="l" for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required></div>
 <div id="e"></div>
 <button class="btn" id="go">Sign in</button>
-${isNative() ? '' : `<div class="mut" style="text-align:center">or</div><button type="button" class="btn sec" id="gg">Sign in with Google (Gmail)</button>`}
+<div class="mut" style="text-align:center">or</div><button type="button" class="btn sec" id="gg">Sign in with Google (Gmail)</button>
 <p class="mut">First time with Gmail? Sign in once, then the HOD approves your access. Forgot your password? Ask the HOD to reset it.</p></form></div>`,
     bind(root) {
       const gg = $('#gg', root);
       if (gg) gg.addEventListener('click', async () => {
         gg.disabled = true;
-        try { await signInGoogle(); } catch (e) { $('#e', root).innerHTML = `<div class="err" role="alert">${esc(e.message)}</div>`; gg.disabled = false; }
+        try { await (isNative() ? nativeGoogle() : signInGoogle()); } catch (e) { $('#e', root).innerHTML = `<div class="err" role="alert">${esc(e.message)}</div>`; gg.disabled = false; }
       });
       $('#f', root).addEventListener('submit', async (ev) => {
         ev.preventDefault();
