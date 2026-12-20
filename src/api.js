@@ -5,9 +5,9 @@ const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZi
 export const AUTH_DOMAIN = 'dept-tasks.app';
 export const PUBLIC_URL = (import.meta.env.VITE_PUBLIC_URL || location.origin).replace(/\/$/, '');
 
-export const sb = createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+export const sb = createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, flowType: 'pkce' } });
 export const S = { me: null };
-const COLS = 'id,role,full_name,username,email,designation,mobile,joining_date,faculty_inst_id,aicte_id,au_coe_no,affiliation_no,aadhaar_last4,pan_last4,active,must_change_password,created_at';
+const COLS = 'id,role,full_name,username,email,designation,mobile,joining_date,faculty_inst_id,aicte_id,au_coe_no,affiliation_no,aadhaar_last4,pan_last4,active,approval,must_change_password,created_at';
 
 export async function loadMe() {
   const { data: { session } } = await sb.auth.getSession();
@@ -24,6 +24,12 @@ export async function signIn(username, password) {
   const me = await loadMe();
   if (!me || !me.active) { await sb.auth.signOut(); S.me = null; throw new Error('This login is disabled. Contact the HOD.'); }
   return me;
+}
+
+export const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+export async function signInGoogle() {
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: PUBLIC_URL + '/', queryParams: { prompt: 'select_account' } } });
+  if (error) throw new Error(error.message);
 }
 
 export async function signOut() { await sb.auth.signOut(); S.me = null; }
@@ -43,9 +49,12 @@ const ok = ({ data, error }) => { if (error) throw new Error(error.message); ret
 
 export async function faculty(all = false) {
   let q = sb.from('profiles').select(COLS).eq('role', 'faculty').order('full_name');
-  if (!all) q = q.eq('active', true);
+  q = all ? q.neq('approval', 'pending') : q.eq('active', true);
   return ok(await q);
 }
+export async function pendingUsers() { return ok(await sb.from('profiles').select(COLS).eq('role', 'faculty').eq('approval', 'pending').order('created_at')); }
+export async function approveUser(id, okFlag) { ok(await sb.rpc('hod_approve', { p_id: id, p_ok: okFlag })); }
+export async function linkGoogle(newId, oldId) { ok(await sb.rpc('hod_link_google', { p_new: newId, p_old: oldId })); }
 export async function facultyById(id) { return ok(await sb.from('profiles').select(COLS).eq('id', id).single()); }
 
 export async function tasks(f = {}) {

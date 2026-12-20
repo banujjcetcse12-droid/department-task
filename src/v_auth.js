@@ -1,4 +1,4 @@
-import { S, signIn, sb } from './api.js';
+import { S, signIn, signInGoogle, signOut, isNative, sb } from './api.js';
 import { $, icon, toast, esc } from './ui.js';
 
 export async function login() {
@@ -11,8 +11,14 @@ export async function login() {
 <div><label class="l" for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required></div>
 <div id="e"></div>
 <button class="btn" id="go">Sign in</button>
-<p class="mut">Logins are created by the HOD. Forgot your password? Ask the HOD to reset it.</p></form></div>`,
+${isNative() ? '' : `<div class="mut" style="text-align:center">or</div><button type="button" class="btn sec" id="gg">Sign in with Google (Gmail)</button>`}
+<p class="mut">First time with Gmail? Sign in once, then the HOD approves your access. Forgot your password? Ask the HOD to reset it.</p></form></div>`,
     bind(root) {
+      const gg = $('#gg', root);
+      if (gg) gg.addEventListener('click', async () => {
+        gg.disabled = true;
+        try { await signInGoogle(); } catch (e) { $('#e', root).innerHTML = `<div class="err" role="alert">${esc(e.message)}</div>`; gg.disabled = false; }
+      });
       $('#f', root).addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const b = $('#go', root); b.disabled = true; $('#e', root).innerHTML = '';
@@ -46,6 +52,20 @@ ${S.me.must_change_password ? '' : '<a class="btn sec" href="#/">Cancel</a>'}</f
         await sb.rpc('clear_must_change'); S.me.must_change_password = false;
         toast('Password updated'); location.hash = '#/';
       });
+    },
+  };
+}
+
+export async function pending() {
+  const rej = S.me.approval === 'rejected';
+  return {
+    html: `<div class="login"><div><div class="logo">${icon('work', 30)}</div>
+<h1 style="margin:20px 0 6px">${rej ? 'Access not approved' : 'Waiting for HOD approval'}</h1>
+<p class="mut" style="font-size:15px;line-height:1.5">${esc(S.me.full_name)} (${esc(S.me.email || '')})<br>${rej ? 'The HOD has not approved this account. Please contact the HOD.' : 'Your Gmail is registered. You can use the app as soon as the HOD approves it.'}</p></div>
+<div class="stack"><button class="btn" id="chk">Check again</button><button class="btn sec" id="so">Sign out</button></div></div>`,
+    bind(root) {
+      $('#chk', root).addEventListener('click', async () => { S.me = null; location.hash = '#/'; location.reload(); });
+      $('#so', root).addEventListener('click', async () => { await signOut(); location.hash = '#/login'; });
     },
   };
 }

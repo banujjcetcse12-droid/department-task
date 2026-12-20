@@ -1,6 +1,7 @@
 import { S, loadMe, sb } from './api.js';
-import { login, changePassword } from './v_auth.js';
+import { login, changePassword, pending } from './v_auth.js';
 import { hodHome, work, duties, facultyList, facultyForm, facultyView, facultyBulk } from './v_hod.js';
+import { approvals, pendingBanner } from './v_appr.js';
 import { facHome, addTask, facDuties } from './v_fac.js';
 import { taskDetail, dutyDetail, reports } from './v_shared.js';
 import { esc } from './ui.js';
@@ -13,11 +14,11 @@ const BRAND_HERO = `<div class="hero"><div class="hero-card">${imgTag(280, 87)}<
 const BRAND_BAR = `<div class="brandbar">${imgTag(132, 41)}<span>${DEPT}</span></div>`;
 const R = (pat, fn, roles) => ({ keys: pat.split('/').filter(Boolean), fn, roles });
 const routes = [
-  R('/login', login), R('/change-password', changePassword, ['hod', 'faculty']),
-  R('/', (p) => (S.me.role === 'hod' ? hodHome(p) : facHome(p)), ['hod', 'faculty']),
+  R('/login', login), R('/pending', pending, ['faculty']), R('/change-password', changePassword, ['hod', 'faculty']),
+  R('/', async (p) => { if (S.me.role !== 'hod') return facHome(p); const [v, b] = await Promise.all([hodHome(p), pendingBanner()]); v.html = v.html.replace('<div class="grid2"><a class="btn sm"', b + '<div class="grid2"><a class="btn sm"'); return v; }, ['hod', 'faculty']),
   R('/work', work, ['hod']), R('/duties', (p) => (S.me.role === 'hod' ? duties(p) : facDuties(p)), ['hod', 'faculty']),
   R('/reports', reports, ['hod', 'faculty']),
-  R('/faculty', facultyList, ['hod']), R('/faculty/bulk', facultyBulk, ['hod']), R('/faculty/:id', facultyForm, ['hod']), R('/faculty/:id/view', facultyView, ['hod']),
+  R('/approvals', approvals, ['hod']), R('/faculty', facultyList, ['hod']), R('/faculty/bulk', facultyBulk, ['hod']), R('/faculty/:id', facultyForm, ['hod']), R('/faculty/:id/view', facultyView, ['hod']),
   R('/task/:id', taskDetail, ['hod', 'faculty']), R('/duty/:id', dutyDetail, ['hod', 'faculty']),
   R('/add', addTask, ['faculty']),
 ];
@@ -42,6 +43,8 @@ async function render() {
   const m = match(path) || match('/');
   if (path !== '/login' && !S.me) { sessionStorage.setItem('next', '#' + raw); location.hash = '#/login'; return; }
   if (path === '/login' && S.me) { location.hash = '#/'; return; }
+  if (S.me && S.me.role === 'faculty' && S.me.approval !== 'approved' && path !== '/pending') { location.hash = '#/pending'; return; }
+  if (S.me && path === '/pending' && S.me.approval === 'approved') { location.hash = '#/'; return; }
   if (S.me && S.me.must_change_password && path !== '/change-password') { location.hash = '#/change-password'; return; }
   if (m.r.roles && !m.r.roles.includes(S.me.role)) { location.hash = '#/'; return; }
   app.innerHTML = '<div class="empty" style="padding-top:120px">Loading…</div>';
