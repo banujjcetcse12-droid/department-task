@@ -1,5 +1,6 @@
 import * as api from './api.js';
 import { S, PUBLIC_URL } from './api.js';
+import { attachField, uploadFiles, loadAttachments } from './attach.js';
 import { $, $$, esc, header, nav, chip, statusChip, fmtDate, fmtDateTs, fmtTime, fmtStamp, toast, copyText, ask, today, addDays, saveFile, reportBtn } from './ui.js';
 
 const meta = (k, v) => `<div class="meta"><span>${k}</span><span>${v}</span></div>`;
@@ -30,7 +31,7 @@ async function detail(kind, id) {
   const form = (mine && it.verified_at) ? `<div class="ok" role="status">The HOD has verified this. No further changes needed.</div>` : mine ? `<div class="card stack"><h2>Update status</h2>
 <div class="grid3" role="group" aria-label="Status">${sts.map((s) => `<button type="button" class="pill ${s === it.status ? 'on' : ''}" data-s="${s}" style="border-radius:12px;height:48px;padding:0 4px">${s}</button>`).join('')}</div>
 <div><label class="l" for="rm">Remarks (optional)</label><textarea id="rm" placeholder="Add a note for the HOD">${esc(it.remarks || '')}</textarea></div>
-<div><label class="l" for="pf">Attach proof (optional)</label><input id="pf" type="file" accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp" style="height:auto;padding:10px 14px"></div>
+${attachField('pf', 'Attach files (optional)')}
 <div id="msg"></div><button class="btn" id="submit">Submit status</button></div>` : '';
   const verifyCard = (isHod && awaiting) ? `<div class="card stack"><h2>Verify submission</h2>
 <div><label class="l" for="vn">Note to faculty (optional)</label><textarea id="vn" placeholder="e.g. Good work, or what to correct"></textarea></div>
@@ -41,9 +42,10 @@ async function detail(kind, id) {
     html: `${header(isTask ? 'Task details' : 'Duty details', { back: isHod ? (isTask ? '/work' : '/duties') : (isTask ? '/' : '/duties'), right: reportBtn(isHod ? '' : '?on=' + (isTask ? 'tasks' : 'duties')) })}
 <div class="pad"><div class="card stack s10"><div class="row wrap" style="justify-content:flex-start;gap:8px">${chips}${vchip}</div>
 <h2 style="font-size:20px;line-height:1.3">${esc(title)}</h2>
-<div style="border-top:1px solid var(--bd)">${rows}${seen}${sub}${rem}${proof}${vinfo}</div></div>${verifyCard}${form}${hodTools}</div>${nav(me.role, isTask && !isHod ? '/' : (isHod ? (isTask ? '/work' : '/duties') : '/duties'))}`,
+<div style="border-top:1px solid var(--bd)">${rows}${seen}${sub}${rem}${proof}${vinfo}</div></div><div id="atts"></div>${verifyCard}${form}${hodTools}</div>${nav(me.role, isTask && !isHod ? '/' : (isHod ? (isTask ? '/work' : '/duties') : '/duties'))}`,
     bind(root) {
       let cur = it.status;
+      loadAttachments($('#atts', root), kind, id);
       $$('[data-s]', root).forEach((b) => b.addEventListener('click', () => { cur = b.dataset.s; $$('[data-s]', root).forEach((x) => x.classList.toggle('on', x === b)); }));
       const pr = $('#proof', root);
       if (pr) pr.addEventListener('click', async (e) => { e.preventDefault(); try { window.open(await api.proofUrl(it.proof_path), '_blank'); } catch (er) { toast(er.message); } });
@@ -57,9 +59,8 @@ async function detail(kind, id) {
       if (sb2) sb2.addEventListener('click', async () => {
         sb2.disabled = true;
         try {
-          const f = $('#pf', root).files[0];
-          const path = f ? await api.uploadProof(f, id) : null;
-          await api.submitStatus(kind, id, cur, $('#rm', root).value.trim(), path);
+          await uploadFiles($('#pf', root), kind, id, 'completed');
+          await api.submitStatus(kind, id, cur, $('#rm', root).value.trim(), null);
           $('#msg', root).innerHTML = '<div class="ok" role="status">Status submitted. The HOD can see it now.</div>'; toast('Status submitted'); setTimeout(() => location.reload(), 700); return;
         } catch (e) { $('#msg', root).innerHTML = `<div class="err" role="alert">${esc(e.message)}</div>`; }
         sb2.disabled = false;

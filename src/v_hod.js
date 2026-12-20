@@ -1,4 +1,5 @@
 import * as api from './api.js';
+import { attachField, uploadFiles, checkFiles } from './attach.js';
 import { S, PUBLIC_URL } from './api.js';
 import { $, $$, esc, header, nav, chip, statusChip, fmtDate, fmtDateShort, fmtStamp, toast, copyText, ask, today, addDays, iso, row, reportBtn, genPassword } from './ui.js';
 import { signOut } from './api.js';
@@ -32,6 +33,7 @@ export async function work() {
 <div><label class="l" for="ds">Description</label><textarea id="ds" required placeholder="What needs to be done?"></textarea></div>
 <div><label class="l" for="fc">Faculty</label><select id="fc" required><option value="">Select faculty</option>${fac.map((f) => `<option value="${f.id}">${esc(f.full_name)}</option>`).join('')}</select></div>
 <div><label class="l" for="du">Due date</label><input id="du" type="date" value="${addDays(today(), 3)}" required></div>
+${attachField('af', 'Attach files (optional)')}
 <div id="m"></div><button class="btn">Assign task</button>
 <p class="mut" style="line-height:1.45">The faculty sees it on their home screen with a link. They open it and submit their status, and you see it here.</p></form>
 <section><h2 style="margin-bottom:10px">Assigned work</h2><div class="stack s10">${t.length ? t.map((x) => `<div class="card tight stack s10" style="gap:6px"><a class="row" href="#/task/${x.id}" style="color:inherit"><div style="min-width:0"><div class="ttl">${esc(x.description)}</div><div class="mut" style="margin-top:3px">${esc(x.faculty?.full_name)} · due ${fmtDateShort(x.due_date)} · ${seenInfo(x)}</div></div>${statusChip(x.status)}</a><div class="tools" style="margin-top:0"><button data-copy="${x.id}">Copy link</button></div></div>`).join('') : '<div class="empty">No work assigned yet.</div>'}</div></section></div>${nav('hod', '/work')}`,
@@ -40,8 +42,12 @@ export async function work() {
       $('#f', root).addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
+          checkFiles($('#af', root));
           const r = await api.addTask({ kind: 'assigned', description: $('#ds', root).value.trim(), faculty_id: $('#fc', root).value, due_date: $('#du', root).value, assigned_by: 'HOD', task_date: today(), created_by: S.me.id });
-          await copyText(`${PUBLIC_URL}/#/task/${r.id}`); toast('Task assigned. Link copied.'); location.hash = '#/work'; location.reload();
+          await copyText(`${PUBLIC_URL}/#/task/${r.id}`);
+          try { await uploadFiles($('#af', root), 'tasks', r.id, 'assigned'); toast('Task assigned. Link copied.'); }
+          catch (fe) { toast('Task assigned, but a file failed: ' + fe.message); }
+          location.hash = '#/work'; location.reload();
         } catch (er) { $('#m', root).innerHTML = `<div class="err" role="alert">${esc(er.message)}</div>`; }
       });
     },
@@ -74,6 +80,7 @@ export async function duties() {
 <div class="row wrap" style="justify-content:flex-start;gap:8px" role="group" aria-label="Duty type">${TYPES.map((t) => `<button type="button" class="pill ${st.type === t ? 'on' : ''}" data-t="${t}">${t}</button>`).join('')}</div>
 <div><label class="l" for="pl">Place</label><input id="pl" value="${esc(st.place)}" required placeholder="e.g. Main Block, Hall 2"></div>
 <div><label class="l" for="fc">Faculty</label><select id="fc" required><option value="">Select faculty</option>${fac.map((f) => `<option value="${f.id}" ${st.fac === f.id ? 'selected' : ''}>${esc(f.full_name)}</option>`).join('')}</select></div>
+${attachField('af', 'Attach files (optional)')}
 <div id="m"></div><button class="btn">Add duty</button></form>
 <section><h2 style="margin-bottom:10px">On ${fmtDate(st.sel)}</h2><div class="stack s10">${dayDuties.length ? dayDuties.map((x) => row('#/duty/' + x.id, x.duty_type, `${esc(x.place)} · ${esc(x.faculty?.full_name)}`, statusChip(x.status))).join('') : '<div class="empty">No duties on this date.</div>'}</div></section>`;
         const keep = () => { st.place = $('#pl', box).value; st.fac = $('#fc', box).value; };
@@ -84,9 +91,12 @@ export async function duties() {
         $('#f', box).addEventListener('submit', async (e) => {
           e.preventDefault(); keep();
           try {
+            checkFiles($('#af', box));
             const r = await api.addDuty({ duty_type: st.type, duty_date: st.sel, place: st.place.trim(), faculty_id: st.fac, created_by: S.me.id });
+            let fmsg = '';
+            try { await uploadFiles($('#af', box), 'duties', r.id, 'assigned'); } catch (fe) { fmsg = ' (file failed: ' + fe.message + ')'; }
             r.faculty = { full_name: fac.find((f) => f.id === st.fac)?.full_name };
-            all.push(r); all.sort((a, b) => a.duty_date.localeCompare(b.duty_date)); st.place = ''; toast('Duty added'); draw();
+            all.push(r); all.sort((a, b) => a.duty_date.localeCompare(b.duty_date)); st.place = ''; toast('Duty added' + fmsg); draw();
           } catch (er) { $('#m', box).innerHTML = `<div class="err" role="alert">${esc(er.message)}</div>`; }
         });
       };

@@ -38,7 +38,7 @@ export const reportBtn = (qs, label = 'Report') => `<a class="btn sec sm" href="
 
 export function nav(role, active) {
   const items = role === 'hod'
-    ? [['/', 'home', 'Home'], ['/work', 'work', 'Work'], ['/duties', 'duty', 'Duties'], ['/reports', 'rep', 'Reports'], ['/faculty', 'fac', 'Faculty']]
+    ? [['/', 'home', 'Home'], ['/work', 'work', 'Work'], ['/duties', 'duty', 'Duties'], ['/entries', 'rep', 'Entries'], ['/reports', 'rep', 'Reports'], ['/faculty', 'fac', 'Faculty']]
     : [['/', 'work', 'Tasks'], ['/duties', 'duty', 'Duties'], ['/reports', 'rep', 'Reports']];
   return `<nav class="bar" aria-label="Main"><div style="grid-template-columns:repeat(${items.length},minmax(0,1fr))">${items.map(([h, i, l]) => `<a href="#${h}" class="${active === h ? 'on' : ''}">${icon(i)}${l}</a>`).join('')}</div></nav>`;
 }

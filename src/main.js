@@ -2,6 +2,7 @@ import { S, loadMe, sb } from './api.js';
 import { login, changePassword, pending } from './v_auth.js';
 import { hodHome, work, duties, facultyView, facultyBulk } from './v_hod.js';
 import { facultyList, facultyForm } from './v_prof.js';
+import { entries } from './v_entries.js';
 import { approvals, pendingBanner } from './v_appr.js';
 import { facHome, addTask, facDuties } from './v_fac.js';
 import { taskDetail, dutyDetail, reports } from './v_shared.js';
@@ -22,7 +23,7 @@ const routes = [
   R('/', async (p) => { if (S.me.role !== 'hod') return facHome(p); const [v, b] = await Promise.all([hodHome(p), pendingBanner()]); v.html = v.html.replace('<div class="grid2"><a class="btn sm"', b + '<div class="grid2"><a class="btn sm"'); return v; }, ['hod', 'faculty']),
   R('/work', work, ['hod']), R('/duties', (p) => (S.me.role === 'hod' ? duties(p) : facDuties(p)), ['hod', 'faculty']),
   R('/reports', reports, ['hod', 'faculty']),
-  R('/approvals', approvals, ['hod']), R('/faculty', facultyList, ['hod']), R('/faculty/bulk', facultyBulk, ['hod']), R('/faculty/:id', facultyForm, ['hod']), R('/faculty/:id/view', facultyView, ['hod']),
+  R('/entries', entries, ['hod']), R('/approvals', approvals, ['hod']), R('/faculty', facultyList, ['hod']), R('/faculty/bulk', facultyBulk, ['hod']), R('/faculty/:id', facultyForm, ['hod']), R('/faculty/:id/view', facultyView, ['hod']),
   R('/task/:id', taskDetail, ['hod', 'faculty']), R('/duty/:id', dutyDetail, ['hod', 'faculty']),
   R('/add', addTask, ['faculty']),
 ];

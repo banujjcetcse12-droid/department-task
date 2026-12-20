@@ -1,4 +1,5 @@
 import * as api from './api.js';
+import { attachField, uploadFiles, checkFiles } from './attach.js';
 import { S } from './api.js';
 import { $, $$, esc, header, nav, icon, chip, statusChip, fmtDate, fmtDateShort, toast, today, row, reportBtn } from './ui.js';
 import { signOut } from './api.js';
@@ -49,6 +50,7 @@ ${st.type === 'regular'
     : `<div><label class="l" for="ds">Task description</label><textarea id="ds" required rows="3">${esc(keep.desc)}</textarea></div>
 <div><div class="l">Assigned by</div><div class="row wrap" style="justify-content:flex-start;gap:8px" role="group" aria-label="Assigned by">${BYS.map((b) => `<button type="button" class="pill ${st.by === b ? 'on' : ''}" data-by="${b}" aria-pressed="${st.by === b}">${b}</button>`).join('')}</div></div>`}
 <div><label class="l" for="ss">Status</label><select id="ss">${['Pending', 'In progress', 'Completed'].map((s) => `<option ${(keep.status || (st.type === 'regular' ? 'Completed' : 'Pending')) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+${attachField('af', 'Attach files (optional)')}
 <div id="m"></div><button class="btn">Save task</button><a class="btn sec" href="#/">Cancel</a>`;
         const rd = () => { keep.date = $('#d1', box).value; keep.time = $('#t1', box).value; keep.desc = $('#ds', box).value; keep.status = $('#ss', box).value; };
         $$('[data-ty]', box).forEach((b) => b.addEventListener('click', () => { rd(); st.type = b.dataset.ty; keep.status = ''; draw(); }));
@@ -59,8 +61,11 @@ ${st.type === 'regular'
         e.preventDefault();
         const g = (i) => $(i, box).value;
         try {
-          await api.addTask({ kind: st.type, description: g('#ds').trim(), faculty_id: S.me.id, created_by: S.me.id, task_date: g('#d1'), task_time: g('#t1') || null, status: g('#ss'), assigned_by: st.type === 'assigned' ? st.by : null, submitted_at: new Date().toISOString() });
-          toast('Task saved'); location.hash = '#/';
+          checkFiles($('#af', box));
+          const nr = await api.addTask({ kind: st.type, description: g('#ds').trim(), faculty_id: S.me.id, created_by: S.me.id, task_date: g('#d1'), task_time: g('#t1') || null, status: g('#ss'), assigned_by: st.type === 'assigned' ? st.by : null, submitted_at: new Date().toISOString() });
+          let fmsg = '';
+          try { await uploadFiles($('#af', box), 'tasks', nr.id, st.type === 'assigned' ? 'assigned' : 'completed'); } catch (fe) { fmsg = ' (file failed: ' + fe.message + ')'; }
+          toast('Task saved' + fmsg); location.hash = '#/';
         } catch (er) { $('#m', box).innerHTML = `<div class="err" role="alert">${esc(er.message)}</div>`; }
       });
     },

@@ -114,3 +114,18 @@ export async function proofUrl(path) {
   if (error) throw new Error(error.message);
   return data.signedUrl;
 }
+
+export async function filesFn(body) {
+  const { data, error } = await sb.functions.invoke('files', { body });
+  if (error) {
+    let msg = error.message;
+    try { const j = await error.context.json(); if (j.error) msg = j.error; } catch (_) { /* keep message */ }
+    throw new Error(msg);
+  }
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+export async function attachments(table, id) {
+  const col = table === 'tasks' ? 'task_id' : 'duty_id';
+  return ok(await sb.from('attachments').select('id,phase,name,mime,size,store,created_at').eq(col, id).order('created_at'));
+}
