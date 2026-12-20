@@ -6,9 +6,11 @@ import { taskDetail, dutyDetail, reports } from './v_shared.js';
 import { esc } from './ui.js';
 
 const app = document.getElementById('app');
+const LOGO_FB = 'https://raw.githubusercontent.com/banujjcetcse12-droid/department-task/dev/public/logo.png';
+const imgTag = (w, h) => `<img src="/logo.png" onerror="this.onerror=null;this.src='${LOGO_FB}'" alt="JJ College of Engineering and Technology" width="${w}" height="${h}">`;
 const DEPT = 'Department of Computer Science and Engineering';
-const BRAND_HERO = `<div class="hero"><div class="hero-card"><img src="/logo.png" alt="JJ College of Engineering and Technology" width="280" height="87"></div><div class="hero-dept">${DEPT}</div></div>`;
-const BRAND_BAR = `<div class="brandbar"><img src="/logo.png" alt="JJ College of Engineering and Technology" width="132" height="41"><span>${DEPT}</span></div>`;
+const BRAND_HERO = `<div class="hero"><div class="hero-card">${imgTag(280, 87)}</div><div class="hero-dept">${DEPT}</div></div>`;
+const BRAND_BAR = `<div class="brandbar">${imgTag(132, 41)}<span>${DEPT}</span></div>`;
 const R = (pat, fn, roles) => ({ keys: pat.split('/').filter(Boolean), fn, roles });
 const routes = [
   R('/login', login), R('/change-password', changePassword, ['hod', 'faculty']),
