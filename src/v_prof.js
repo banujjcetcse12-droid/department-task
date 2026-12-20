@@ -31,7 +31,7 @@ export async function facultyList() {
 <div class="row" style="justify-content:flex-start;gap:8px">${filled(f) === DETAIL_KEYS.length ? chip('Details complete', 'grn') : chip('Details ' + filled(f) + '/' + DETAIL_KEYS.length, 'amb')}<a href="#/faculty/${f.id}" style="font-size:13px;font-weight:600">${filled(f) === DETAIL_KEYS.length ? 'View' : 'Enter details'}</a></div>
 <div class="tools"><a href="#/faculty/${f.id}/view" class="btn sm sec" style="border:0;height:44px;padding:0">Dashboard</a><a href="#/faculty/${f.id}" class="btn sm sec" style="border:0;height:44px;padding:0">Edit</a>${f.google ? '' : `<button data-r="${f.id}">Reset password</button>`}<button data-a="${f.id}">${f.active ? 'Disable' : 'Enable'}</button></div></div>`).join('') : '<div class="empty">No faculty found.</div>'}</div>`;
         $('#xp', box).addEventListener('click', async () => { try { await exportFaculty(list); } catch (e) { toast(e.message); } });
-        const q = $('#q', box); q.addEventListener('input', () => { st.q = q.value; const p = q.selectionStart; draw(); const n = $('#q', box); n.focus(); n.setSelectionRange(p, p); });
+        const q = $('#q', box); let deb; q.addEventListener('input', () => { st.q = q.value; clearTimeout(deb); deb = setTimeout(() => { const p = q.selectionStart; draw(); const n = $('#q', box); n.focus(); n.setSelectionRange(p, p); }, 200); });
         $$('[data-f]', box).forEach((b) => b.addEventListener('click', () => { st.f = b.dataset.f; draw(); }));
         $$('[data-r]', box).forEach((b) => b.addEventListener('click', () => resetPw(list.find((f) => f.id === b.dataset.r))));
         $$('[data-a]', box).forEach((b) => b.addEventListener('click', async () => {
@@ -50,6 +50,7 @@ async function resetPw(f) {
   const r = await ask({ title: `Reset password for ${f.full_name}`, body: `<label class="l" for="np">New temporary password</label><input id="np" value="${pw}"><p class="mut" style="margin-top:8px">They must change it when they sign in.</p>`, ok: 'Reset' });
   if (!r) return;
   const v = $('#np', r.root).value;
+  if (v.length < 8) { toast('Password must be at least 8 characters'); return; }
   try { await api.admin('reset_password', { id: f.id, password: v }); await showCreds(f.username, v, 'Password reset'); } catch (e) { toast(e.message); }
 }
 async function showCreds(username, password, title) {

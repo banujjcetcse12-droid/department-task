@@ -27,12 +27,13 @@ const routes = [
   R('/add', addTask, ['faculty']),
 ];
 
+function safeDecode(s) { try { return decodeURIComponent(s); } catch { return s; } }
 function match(path) {
   const parts = path.split('/').filter(Boolean);
   for (const r of routes) {
     if (r.keys.length !== parts.length) continue;
     const params = {};
-    if (r.keys.every((k, i) => (k[0] === ':' ? ((params[k.slice(1)] = decodeURIComponent(parts[i])), true) : k === parts[i]))) return { r, params };
+    if (r.keys.every((k, i) => (k[0] === ':' ? ((params[k.slice(1)] = safeDecode(parts[i])), true) : k === parts[i]))) return { r, params };
   }
   return null;
 }
@@ -43,7 +44,10 @@ async function render() {
   const raw = location.hash.slice(1) || '/';
   const [path, qs = ''] = raw.split('?');
   const q = Object.fromEntries(new URLSearchParams(qs));
-  if (!S.me) await loadMe();
+  try { await loadMe(); } catch (e) {
+    app.innerHTML = `<div class="pad" style="padding-top:120px"><div class="err" role="alert">${esc(e.message)}</div><button class="btn" id="retry">Retry</button></div>`;
+    document.getElementById('retry').addEventListener('click', render); return;
+  }
   const m = match(path) || match('/');
   if (path !== '/login' && !S.me) { sessionStorage.setItem('next', '#' + raw); location.hash = '#/login'; return; }
   if (path === '/login' && S.me) { location.hash = '#/'; return; }
@@ -64,5 +68,5 @@ async function render() {
 }
 initNativeAuth();
 window.addEventListener('hashchange', render);
-sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { S.me = null; } });
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { S.me = null; if (!location.hash.startsWith('#/login')) location.hash = '#/login'; } });
 render();

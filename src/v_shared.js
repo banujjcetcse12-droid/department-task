@@ -1,6 +1,6 @@
 import * as api from './api.js';
 import { S, PUBLIC_URL } from './api.js';
-import { $, $$, esc, header, nav, icon, chip, statusChip, fmtDate, fmtDateShort, fmtTime, fmtStamp, toast, copyText, ask, today, addDays, saveFile, reportBtn } from './ui.js';
+import { $, $$, esc, header, nav, icon, chip, statusChip, fmtDate, fmtDateTs, fmtDateShort, fmtTime, fmtStamp, toast, copyText, ask, today, addDays, saveFile, reportBtn } from './ui.js';
 
 const meta = (k, v) => `<div class="meta"><span>${k}</span><span>${v}</span></div>`;
 
@@ -30,7 +30,7 @@ async function detail(kind, id) {
   const form = (mine && it.verified_at) ? `<div class="ok" role="status">The HOD has verified this. No further changes needed.</div>` : mine ? `<div class="card stack"><h2>Update status</h2>
 <div class="grid3" role="group" aria-label="Status">${sts.map((s) => `<button type="button" class="pill ${s === it.status ? 'on' : ''}" data-s="${s}" style="border-radius:12px;height:48px;padding:0 4px">${s}</button>`).join('')}</div>
 <div><label class="l" for="rm">Remarks (optional)</label><textarea id="rm" placeholder="Add a note for the HOD">${esc(it.remarks || '')}</textarea></div>
-<div><label class="l" for="pf">Attach proof (optional)</label><input id="pf" type="file" style="height:auto;padding:10px 14px"></div>
+<div><label class="l" for="pf">Attach proof (optional)</label><input id="pf" type="file" accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp" style="height:auto;padding:10px 14px"></div>
 <div id="msg"></div><button class="btn" id="submit">Submit status</button></div>` : '';
   const verifyCard = (isHod && awaiting) ? `<div class="card stack"><h2>Verify submission</h2>
 <div><label class="l" for="vn">Note to faculty (optional)</label><textarea id="vn" placeholder="e.g. Good work, or what to correct"></textarea></div>
@@ -60,8 +60,7 @@ async function detail(kind, id) {
           const f = $('#pf', root).files[0];
           const path = f ? await api.uploadProof(f, id) : null;
           await api.submitStatus(kind, id, cur, $('#rm', root).value.trim(), path);
-          $('#msg', root).innerHTML = '<div class="ok" role="status">Status submitted. The HOD can see it now.</div>';
-          toast('Status submitted');
+          $('#msg', root).innerHTML = '<div class="ok" role="status">Status submitted. The HOD can see it now.</div>'; toast('Status submitted'); setTimeout(() => location.reload(), 700); return;
         } catch (e) { $('#msg', root).innerHTML = `<div class="err" role="alert">${esc(e.message)}</div>`; }
         sb2.disabled = false;
       });
@@ -87,8 +86,8 @@ export async function reports({ q }) {
   const pill = (k, v, l) => `<button type="button" class="pill f ${st[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}">${l}</button>`;
   const statuses = st.on === 'tasks' ? ['Pending', 'In progress', 'Completed'] : ['Pending', 'Acknowledged', 'Completed'];
   const toRows = () => st.on === 'tasks'
-    ? st.rows.map((t) => [fmtDate(t.task_date), t.faculty?.full_name || '', t.description, t.kind === 'regular' ? 'Regular' : 'Assigned', t.assigned_by || 'Self', fmtDate(t.due_date), t.status, t.remarks || '', t.verified_at ? 'Verified ' + fmtDate(t.verified_at) : 'Not yet'])
-    : st.rows.map((d) => [fmtDate(d.duty_date), d.faculty?.full_name || '', d.duty_type, d.place, d.status, d.remarks || '', d.verified_at ? 'Verified ' + fmtDate(d.verified_at) : 'Not yet']);
+    ? st.rows.map((t) => [fmtDate(t.task_date), t.faculty?.full_name || '', t.description, t.kind === 'regular' ? 'Regular' : 'Assigned', t.assigned_by || 'Self', fmtDate(t.due_date), t.status, t.remarks || '', t.verified_at ? 'Verified ' + fmtDateTs(t.verified_at) : 'Not yet'])
+    : st.rows.map((d) => [fmtDate(d.duty_date), d.faculty?.full_name || '', d.duty_type, d.place, d.status, d.remarks || '', d.verified_at ? 'Verified ' + fmtDateTs(d.verified_at) : 'Not yet']);
   const summary = () => `${st.on === 'tasks' ? 'Work report' : 'Duty report'} · ${fmtDate(st.from)} to ${fmtDate(st.to)}${st.kind ? ' · ' + st.kind : ''}${st.status ? ' · ' + st.status : ''}${st.ver !== 'all' ? ' · ' + (st.ver === 'verified' ? 'HOD verified' : 'Not verified') : ''}${st.faculty ? ' · ' + (fac.find((f) => f.id === st.faculty)?.full_name || '') : ''}`;
   return {
     html: `${header('Reports', { sub: 'Filter, then generate', back: '/' })}<div class="pad" id="rp"></div>${nav(me.role, '/reports')}`,

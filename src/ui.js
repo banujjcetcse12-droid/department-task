@@ -9,6 +9,7 @@ export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStar
 export const today = () => iso(new Date());
 export const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d); };
 export const fmtDate = (s) => { if (!s) return '-'; const [y, m, d] = s.slice(0, 10).split('-'); return `${+d} ${MON[+m - 1]} ${y}`; };
+export const fmtDateTs = (ts) => (ts ? fmtDate(iso(new Date(ts))) : '-');
 export const fmtDateShort = (s) => { if (!s) return '-'; const [, m, d] = s.slice(0, 10).split('-'); return `${+d} ${MON[+m - 1]}`; };
 export const fmtTime = (t) => { if (!t) return ''; const [h, m] = t.split(':'); const hh = +h % 12 || 12; return `${hh}:${m} ${+h < 12 ? 'AM' : 'PM'}`; };
 export const fmtStamp = (ts) => { if (!ts) return ''; const d = new Date(ts); return `${fmtDate(iso(d))}, ${fmtTime(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`)}`; };

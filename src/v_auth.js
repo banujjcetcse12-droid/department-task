@@ -10,7 +10,7 @@ export async function login() {
 <form id="f" class="stack" autocomplete="on">
 <div><label class="l" for="u">Username</label><input id="u" name="username" autocomplete="username" autocapitalize="none" required></div>
 <div><label class="l" for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required></div>
-<div id="e"></div>
+<div id="e">${S.notice ? `<div class="err" role="alert">${esc(S.notice)}</div>` : ''}</div>
 <button class="btn" id="go">Sign in</button>
 <div class="mut" style="text-align:center">or</div><button type="button" class="btn sec" id="gg">Sign in with Google (Gmail)</button>
 <p class="mut">First time with Gmail? Sign in once, then the HOD approves your access. Forgot your password? Ask the HOD to reset it.</p></form></div>`,
@@ -50,7 +50,9 @@ ${S.me.must_change_password ? '' : '<a class="btn sec" href="#/">Cancel</a>'}</f
         const b = $('#go', root); b.disabled = true;
         const { error } = await sb.auth.updateUser({ password: a });
         if (error) { $('#e', root).innerHTML = `<div class="err" role="alert">${esc(error.message)}</div>`; b.disabled = false; return; }
-        await sb.rpc('clear_must_change'); S.me.must_change_password = false;
+        const { error: e2 } = await sb.rpc('clear_must_change');
+        if (e2) { $('#e', root).innerHTML = `<div class="err" role="alert">Password was changed, but saving that failed: ${esc(e2.message)}. Tap Save password again.</div>`; b.disabled = false; return; }
+        S.me.must_change_password = false;
         toast('Password updated'); location.hash = '#/';
       });
     },

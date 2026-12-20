@@ -12,8 +12,17 @@ const COLS = 'id,role,full_name,username,email,designation,mobile,joining_date,f
 export async function loadMe() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { S.me = null; return null; }
-  const { data, error } = await sb.from('profiles').select(COLS).eq('id', session.user.id).single();
-  S.me = error ? null : data;
+  const { data, error, status } = await sb.from('profiles').select(COLS).eq('id', session.user.id).single();
+  if (error) {
+    // Auth/permission problems mean no usable profile. Anything else (network, 5xx) keeps the user signed in.
+    if (status === 401 || status === 403 || status === 404 || error.code === 'PGRST301' || error.code === 'PGRST116') { S.me = null; return null; }
+    if (S.me) return S.me;
+    const e = new Error('Network problem. Check your connection and try again.'); e.net = true; throw e;
+  }
+  if (!data.active && data.approval === 'approved') {
+    await sb.auth.signOut(); S.me = null; S.notice = 'This login is disabled. Contact the HOD.'; return null;
+  }
+  S.me = data;
   return S.me;
 }
 
@@ -65,7 +74,7 @@ export async function tasks(f = {}) {
   if (f.status) q = q.eq('status', f.status);
   if (f.from) q = q.gte('task_date', f.from);
   if (f.to) q = q.lte('task_date', f.to);
-  return ok(await q);
+  return ok(await q.limit(f.limit || 1000));
 }
 export async function task(id) { return ok(await sb.from('tasks').select('*, faculty:profiles!faculty_id(full_name)').eq('id', id).single()); }
 export async function addTask(row) { return ok(await sb.from('tasks').insert(row).select().single()); }
@@ -77,7 +86,7 @@ export async function duties(f = {}) {
   if (f.status) q = q.eq('status', f.status);
   if (f.from) q = q.gte('duty_date', f.from);
   if (f.to) q = q.lte('duty_date', f.to);
-  return ok(await q);
+  return ok(await q.limit(f.limit || 1000));
 }
 export async function duty(id) { return ok(await sb.from('duties').select('*, faculty:profiles!faculty_id(full_name)').eq('id', id).single()); }
 export async function addDuty(row) { return ok(await sb.from('duties').insert(row).select().single()); }
@@ -90,7 +99,11 @@ export async function submitStatus(table, id, status, remarks, proof) {
   const fn = table === 'tasks' ? 'submit_task_status' : 'submit_duty_status';
   ok(await sb.rpc(fn, { p_id: id, p_status: status, p_remarks: remarks || null, p_proof: proof || null }));
 }
+export const PROOF_MAX = 5 * 1024 * 1024;
+const PROOF_OK = /^(image\/(png|jpe?g|webp)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document))$/;
 export async function uploadProof(file, key) {
+  if (file.size > PROOF_MAX) throw new Error('File is larger than 5 MB');
+  if (!PROOF_OK.test(file.type)) throw new Error('Only PDF, Word or image files are allowed');
   const path = `${S.me.id}/${key}-${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`;
   const { error } = await sb.storage.from('proofs').upload(path, file);
   if (error) throw new Error(error.message);

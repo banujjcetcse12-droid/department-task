@@ -6,9 +6,9 @@ import { signOut } from './api.js';
 const seenInfo = (t) => (t.verified_at ? 'Verified' : t.submitted_at ? 'Awaiting verification' : t.seen_at ? 'Seen ' + fmtStamp(t.seen_at) : 'Not opened');
 
 export async function hodHome() {
-  const [t, d] = await Promise.all([api.tasks({ kind: 'assigned' }), api.duties({})]);
+  const [t, d] = await Promise.all([api.tasks({ limit: 300 }), api.duties({ from: addDays(today(), -60), limit: 300 })]);
   const td = today(), wk = addDays(td, 7);
-  const open = t.filter((x) => !x.verified_at);
+  const open = t.filter((x) => !x.verified_at && x.kind === 'assigned');
   const toVerify = [...t.filter((x) => x.submitted_at && !x.verified_at), ...d.filter((x) => x.submitted_at && !x.verified_at)];
   const upcoming = d.filter((x) => x.duty_date >= td).slice(0, 3);
   const stat = (n, l, c = '') => `<div class="card tight stat"><b style="${c}">${n}</b><span class="mut">${l}</span></div>`;
@@ -144,6 +144,7 @@ async function resetPw(f) {
   const r = await ask({ title: `Reset password for ${f.full_name}`, body: `<label class="l" for="np">New temporary password</label><input id="np" value="${pw}"><p class="mut" style="margin-top:8px">They must change it when they sign in.</p>`, ok: 'Reset' });
   if (!r) return;
   const v = $('#np', r.root).value;
+  if (v.length < 8) { toast('Password must be at least 8 characters'); return; }
   try { await api.admin('reset_password', { id: f.id, password: v }); await showCreds(f.username, v, 'Password reset'); } catch (e) { toast(e.message); }
 }
 async function showCreds(username, password, title) {
@@ -238,13 +239,14 @@ export async function facultyBulk() {
     html: `${header('Bulk add faculty', { sub: 'Create many logins at once', back: '/faculty' })}
 <form id="f" class="pad stack" style="padding-bottom:24px">
 <div class="card stack"><h2>Paste faculty list</h2>
-<p class="mut" style="line-height:1.45">One faculty per line: <b>Name, Email, Mobile, Designation</b>. Only the name is required. Username and a temporary password are created automatically for each one. Other IDs can be added later with Edit.</p>
+<p class="mut" style="line-height:1.45">One faculty per line: <b>Name, Email, Mobile, Designation</b>. Only the name is required. Put a name that has a comma inside quotes, like "Kumar, A.". Username and a temporary password are created automatically for each one. Other IDs can be added later with Edit.</p>
 <textarea id="list" rows="9" placeholder="Dr. A. Kumar, kumar@jjcet.ac.in, 9876543210, Associate Professor&#10;S. Meena, meena@jjcet.ac.in&#10;R. Divya" style="width:100%"></textarea>
 <div class="mut" id="cnt">0 faculty</div></div>
 <div id="m"></div><button class="btn" id="go">Create all logins</button><div id="out"></div></form>${nav('hod', '/faculty')}`,
     bind(root) {
       const ta = $('#list', root);
-      const parse = () => ta.value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [name, email, mobile, des] = l.split(',').map((x) => x.trim()); return { name, email, mobile, des }; }).filter((r) => r.name);
+      const splitCsv = (l) => { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (c === '"') { if (q && l[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if ((c === ',' || c === '\t' || c === ';') && !q) { out.push(cur.trim()); cur = ''; } else cur += c; } out.push(cur.trim()); return out; };
+      const parse = () => ta.value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [name, email, mobile, des] = splitCsv(l); return { name, email, mobile, des }; }).filter((r) => r.name);
       ta.addEventListener('input', () => { $('#cnt', root).textContent = parse().length + ' faculty'; });
       $('#f', root).addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -252,14 +254,16 @@ export async function facultyBulk() {
         const b = $('#go', root); b.disabled = true; const done = [];
         const out = $('#out', root);
         const show = () => { out.innerHTML = `<div class="card stack" style="margin-top:14px"><h2>Created ${done.filter((x) => x.ok).length} of ${rows.length}</h2>${done.map((x) => `<div class="meta"><span>${esc(x.name)}</span><span>${x.ok ? esc(x.username) + ' / ' + esc(x.password) : '<b style="color:#b3261e">' + esc(x.err) + '</b>'}</span></div>`).join('')}${done.some((x) => x.ok) ? '<button type="button" class="btn sec" id="cp">Copy all logins</button>' : ''}</div>`; const cp = $('#cp', root); if (cp) cp.addEventListener('click', () => { copyText(done.filter((x) => x.ok).map((x) => `${x.name}\nUsername: ${x.username}\nPassword: ${x.password}`).join('\n\n')); toast('Copied'); }); };
-        for (const r of rows) {
-          const username = mkUsername(r.name, existing), password = genPassword();
+        const jobs = rows.map((r) => ({ r, username: mkUsername(r.name, existing), password: genPassword() }));
+        const work = async ({ r, username, password }) => {
           try {
             await api.admin('create_faculty', { full_name: r.name, designation: ['Assistant Professor', 'Associate Professor', 'Professor'].find((x) => x.toLowerCase() === (r.des || '').toLowerCase()) || 'Assistant Professor', email: r.email || '', mobile: r.mobile || '', joining_date: '', faculty_inst_id: '', aicte_id: '', au_coe_no: '', affiliation_no: '', aadhaar: '', pan: '', username, password, must_change_password: true });
             done.push({ ok: true, name: r.name, username, password });
           } catch (er) { done.push({ ok: false, name: r.name, err: er.message }); }
           show();
-        }
+        };
+        let next = 0;
+        await Promise.all([0, 1, 2].map(async () => { while (next < jobs.length) await work(jobs[next++]); }));
         b.disabled = false; b.textContent = 'Create more';
         ta.value = ''; $('#cnt', root).textContent = '0 faculty';
       });
