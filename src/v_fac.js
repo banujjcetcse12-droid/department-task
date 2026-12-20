@@ -1,6 +1,6 @@
 import * as api from './api.js';
 import { S } from './api.js';
-import { $, $$, esc, header, nav, icon, chip, statusChip, fmtDate, fmtDateShort, fmtTime, toast, today, row, reportBtn } from './ui.js';
+import { $, $$, esc, header, nav, icon, chip, statusChip, fmtDate, fmtDateShort, toast, today, row, reportBtn } from './ui.js';
 import { signOut } from './api.js';
 
 export async function facHome() {

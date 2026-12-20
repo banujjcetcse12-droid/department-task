@@ -1,6 +1,6 @@
 import * as api from './api.js';
 import { S, PUBLIC_URL } from './api.js';
-import { $, $$, esc, header, nav, icon, chip, statusChip, fmtDate, fmtDateTs, fmtDateShort, fmtTime, fmtStamp, toast, copyText, ask, today, addDays, saveFile, reportBtn } from './ui.js';
+import { $, $$, esc, header, nav, chip, statusChip, fmtDate, fmtDateTs, fmtTime, fmtStamp, toast, copyText, ask, today, addDays, saveFile, reportBtn } from './ui.js';
 
 const meta = (k, v) => `<div class="meta"><span>${k}</span><span>${v}</span></div>`;
 
@@ -80,7 +80,7 @@ export const dutyDetail = ({ id }) => detail('duties', id);
 export async function reports({ q }) {
   const me = S.me, isHod = me.role === 'hod';
   const fac = isHod ? await api.faculty(true) : [];
-  const st = { on: q.on === 'duties' ? 'duties' : 'tasks', kind: '', faculty: '', from: q.from || addDays(today(), -30), to: q.to || addDays(today(), 30), status: '', ver: isHod ? 'verified' : 'all', rows: null };
+  const st = { on: q.on === 'duties' ? 'duties' : 'tasks', kind: '', faculty: '', from: q.from || addDays(today(), -30), to: q.to || addDays(today(), 30), status: '', ver: isHod ? 'verified' : 'all', rows: null, shown: 50 };
   const tcols = ['Date', 'Faculty', 'Description', 'Type', 'Assigned by', 'Due', 'Status', 'Remarks', 'Verified'];
   const dcols = ['Date', 'Faculty', 'Duty', 'Place', 'Status', 'Remarks', 'Verified'];
   const pill = (k, v, l) => `<button type="button" class="pill f ${st[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}">${l}</button>`;
@@ -106,9 +106,11 @@ ${isHod ? `<div><label class="l" for="rf">Faculty</label><select id="rf"><option
 <div><div class="l">Status</div><div class="row wrap" style="justify-content:flex-start;gap:8px">${pill('status', '', 'All')}${sts.map((s) => pill('status', s, s)).join('')}</div></div>
 <button class="btn" id="gen">Generate report</button></div>
 ${st.rows ? `<section><h2 style="margin-bottom:10px">Preview · ${rows.length} result${rows.length === 1 ? '' : 's'}</h2>
-<div class="stack s10">${rows.length ? rows.map((r, i) => `<div class="card tight"><div class="row" style="align-items:flex-start"><div style="min-width:0"><div class="ttl">${esc(r[2])}</div><div class="mut" style="margin-top:3px">${esc(r[1])} · ${esc(r[0])}${st.on === 'duties' ? ' · ' + esc(r[3]) : ''}</div></div>${st.on === 'tasks' ? statusChip(r[6]) : statusChip(r[4])}</div></div>`).join('') : '<div class="empty">Nothing matches these filters.</div>'}</div>
+<div class="stack s10">${rows.length ? rows.slice(0, st.shown).map((r, i) => `<div class="card tight"><div class="row" style="align-items:flex-start"><div style="min-width:0"><div class="ttl">${esc(r[2])}</div><div class="mut" style="margin-top:3px">${esc(r[1])} · ${esc(r[0])}${st.on === 'duties' ? ' · ' + esc(r[3]) : ''}</div></div>${st.on === 'tasks' ? statusChip(r[6]) : statusChip(r[4])}</div></div>`).join('') : '<div class="empty">Nothing matches these filters.</div>'}</div>
+${rows.length > st.shown ? `<button class="btn sec" id="more" style="margin-top:12px">Show more (${st.shown} of ${rows.length})</button>` : ''}
 ${rows.length ? `<div class="grid2" style="margin-top:12px"><button class="btn sec" id="pdf">Download PDF</button><button class="btn sec" id="xls">Download Excel</button></div>` : ''}</section>` : ''}`;
-        $$('[data-k]', box).forEach((b) => b.addEventListener('click', () => { readInputs(); st[b.dataset.k] = b.dataset.v; if (b.dataset.k === 'on') { st.status = ''; st.kind = ''; } st.rows = null; draw(); }));
+        const more = $('#more', box); if (more) more.addEventListener('click', () => { st.shown += 50; draw(); });
+        $$('[data-k]', box).forEach((b) => b.addEventListener('click', () => { readInputs(); st[b.dataset.k] = b.dataset.v; if (b.dataset.k === 'on') { st.status = ''; st.kind = ''; } st.rows = null; st.shown = 50; draw(); }));
         $('#gen', box).addEventListener('click', run);
         const p = $('#pdf', box), x = $('#xls', box);
         if (p) p.addEventListener('click', async () => {
@@ -135,7 +137,7 @@ ${rows.length ? `<div class="grid2" style="margin-top:12px"><button class="btn s
         try {
           const f = { from: st.from, to: st.to, status: st.status || undefined, faculty_id: isHod ? (st.faculty || undefined) : me.id };
           if (st.on === 'tasks') { f.kind = st.kind || undefined; st.rows = await api.tasks(f); } else st.rows = await api.duties(f);
-          if (st.ver === 'verified') st.rows = st.rows.filter((x) => x.verified_at); else if (st.ver === 'pending') st.rows = st.rows.filter((x) => !x.verified_at);
+          st.shown = 50; if (st.ver === 'verified') st.rows = st.rows.filter((x) => x.verified_at); else if (st.ver === 'pending') st.rows = st.rows.filter((x) => !x.verified_at);
         } catch (e) { toast(e.message); }
         draw();
       };
