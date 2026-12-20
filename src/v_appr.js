@@ -15,8 +15,8 @@ export async function approvals() {
       const box = $('#box', root);
       const draw = () => {
         box.innerHTML = pend.length ? pend.map((p) => `<div class="card stack" style="gap:8px"><div><div class="ttl">${esc(p.full_name)}</div><div class="mut">${esc(p.email || '')} · ${fmtStamp(p.created_at)}</div></div>
-<div><label class="l" for="l${p.id}">Already registered by you? Link to that faculty (keeps their tasks and details)</label>
-<select id="l${p.id}"><option value="">New faculty (no link)</option>${unlinked.map((f) => `<option value="${f.id}">${esc(f.full_name)} (${esc(f.username)})</option>`).join('')}</select></div>
+<div><label class="l" for="l${p.id}">Link to a faculty you already registered (keeps tasks and details). Same Gmail is selected automatically.</label>
+<select id="l${p.id}"><option value="">New faculty (no link)</option>${unlinked.map((f) => `<option value="${f.id}" ${f.email && p.email && f.email.toLowerCase() === p.email.toLowerCase() ? 'selected' : ''}>${esc(f.full_name)} (${esc(f.username)})</option>`).join('')}</select></div>
 <div class="tools"><button data-ok="${p.id}">Approve</button><button data-no="${p.id}">Reject</button></div></div>`).join('') : '<div class="empty">No one is waiting for approval.</div>';
         $$('[data-ok]', box).forEach((b) => b.addEventListener('click', async () => {
           const id = b.dataset.ok, link = $('#l' + id, box).value;

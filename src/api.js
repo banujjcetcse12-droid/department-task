@@ -7,7 +7,7 @@ export const PUBLIC_URL = (import.meta.env.VITE_PUBLIC_URL || location.origin).r
 
 export const sb = createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, flowType: 'pkce' } });
 export const S = { me: null };
-const COLS = 'id,role,full_name,username,email,designation,mobile,joining_date,faculty_inst_id,aicte_id,au_coe_no,affiliation_no,aadhaar_last4,pan_last4,active,approval,must_change_password,created_at';
+const COLS = 'id,role,full_name,username,email,designation,mobile,joining_date,faculty_inst_id,aicte_id,au_coe_no,affiliation_no,aadhaar_last4,pan_last4,active,approval,google,must_change_password,created_at';
 
 export async function loadMe() {
   const { data: { session } } = await sb.auth.getSession();
@@ -55,6 +55,7 @@ export async function faculty(all = false) {
 export async function pendingUsers() { return ok(await sb.from('profiles').select(COLS).eq('role', 'faculty').eq('approval', 'pending').order('created_at')); }
 export async function approveUser(id, okFlag) { ok(await sb.rpc('hod_approve', { p_id: id, p_ok: okFlag })); }
 export async function linkGoogle(newId, oldId) { ok(await sb.rpc('hod_link_google', { p_new: newId, p_old: oldId })); }
+export async function setGoogle(id) { ok(await sb.rpc('hod_set_google', { p_id: id })); }
 export async function facultyById(id) { return ok(await sb.from('profiles').select(COLS).eq('id', id).single()); }
 
 export async function tasks(f = {}) {

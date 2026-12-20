@@ -1,6 +1,7 @@
 import { S, loadMe, sb } from './api.js';
 import { login, changePassword, pending } from './v_auth.js';
-import { hodHome, work, duties, facultyList, facultyForm, facultyView, facultyBulk } from './v_hod.js';
+import { hodHome, work, duties, facultyView, facultyBulk } from './v_hod.js';
+import { facultyList, facultyForm } from './v_prof.js';
 import { approvals, pendingBanner } from './v_appr.js';
 import { facHome, addTask, facDuties } from './v_fac.js';
 import { taskDetail, dutyDetail, reports } from './v_shared.js';
