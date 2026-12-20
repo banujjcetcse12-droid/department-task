@@ -99,16 +99,16 @@ export async function facultyList() {
   const list = await api.faculty(true);
   const st = { q: '', f: 'all' };
   return {
-    html: `${header('Faculty', { sub: 'Register and manage logins', right: reportBtn('?on=tasks') })}<div class="pad" id="box"></div><a class="fab" href="#/faculty/new">${icon('plus', 22)}Register faculty</a>${nav('hod', '/faculty')}`,
+    html: `${header('Faculty', { sub: 'Register and manage logins', right: `<a class="btn sec sm" href="#/faculty/bulk">${icon('plus', 18)}Bulk add</a>` })}<div class="pad" id="box"></div><a class="fab" href="#/faculty/new">${icon('plus', 22)}Register faculty</a>${nav('hod', '/faculty')}`,
     bind(root) {
       const box = $('#box', root);
       const draw = () => {
         const rows = list.filter((f) => (st.f === 'all' || (st.f === 'active') === f.active) && (`${f.full_name} ${f.username}`).toLowerCase().includes(st.q.toLowerCase()));
         box.innerHTML = `<input id="q" type="search" placeholder="Search by name or username" aria-label="Search faculty" value="${esc(st.q)}">
 <div class="row wrap" style="justify-content:flex-start;gap:8px">${['all', 'active', 'disabled'].map((k) => `<button class="pill f ${st.f === k ? 'on' : ''}" data-f="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
-<div class="stack s10">${rows.length ? rows.map((f) => `<div class="card tight stack" style="gap:6px"><div class="row" style="align-items:flex-start"><div><div class="ttl">${esc(f.full_name)}</div><div class="mut" style="margin-top:2px">${esc(f.designation || '')}</div></div>${f.active ? chip('Active', 'grn') : chip('Disabled', 'amb')}</div>
+<div class="stack s10">${rows.length ? rows.map((f) => `<div class="card tight stack" style="gap:6px"><div class="row" style="align-items:flex-start"><a href="#/faculty/${f.id}/view" style="color:inherit"><div class="ttl">${esc(f.full_name)}</div><div class="mut" style="margin-top:2px">${esc(f.designation || '')}</div></a>${f.active ? chip('Active', 'grn') : chip('Disabled', 'amb')}</div>
 <div class="mut">Username: <b style="color:var(--ink)">${esc(f.username)}</b></div>
-<div class="tools"><a href="#/faculty/${f.id}" class="btn sm sec" style="border:0;height:44px;padding:0">Edit</a><button data-r="${f.id}">Reset password</button><button data-a="${f.id}">${f.active ? 'Disable login' : 'Enable login'}</button></div></div>`).join('') : '<div class="empty">No faculty found.</div>'}</div>`;
+<div class="tools"><a href="#/faculty/${f.id}/view" class="btn sm sec" style="border:0;height:44px;padding:0">Dashboard</a><a href="#/faculty/${f.id}" class="btn sm sec" style="border:0;height:44px;padding:0">Edit</a><button data-r="${f.id}">Reset password</button><button data-a="${f.id}">${f.active ? 'Disable login' : 'Enable login'}</button></div></div>`).join('') : '<div class="empty">No faculty found.</div>'}</div>`;
         const q = $('#q', box); q.addEventListener('input', () => { st.q = q.value; const p = q.selectionStart; draw(); const n = $('#q', box); n.focus(); n.setSelectionRange(p, p); });
         $$('[data-f]', box).forEach((b) => b.addEventListener('click', () => { st.f = b.dataset.f; draw(); }));
         $$('[data-r]', box).forEach((b) => b.addEventListener('click', () => resetPw(list.find((f) => f.id === b.dataset.r))));
@@ -178,6 +178,74 @@ ${edit ? '' : `<div class="card stack"><h2>Login</h2>
             await showCreds(username.toLowerCase(), password, 'Login created'); location.hash = '#/faculty';
           }
         } catch (er) { $('#m', root).innerHTML = `<div class="err" role="alert">${esc(er.message)}</div>`; b.disabled = false; }
+      });
+    },
+  };
+}
+
+const kv = (k, v) => `<div class="meta"><span>${k}</span><span>${esc(v || '-')}</span></div>`;
+
+export async function facultyView({ id }) {
+  const [f, t, d] = await Promise.all([api.facultyById(id), api.tasks({ faculty_id: id }), api.duties({ faculty_id: id })]);
+  const asg = t.filter((x) => x.kind === 'assigned'), reg = t.filter((x) => x.kind !== 'assigned');
+  const td = today();
+  const stat = (n, l) => `<div class="card tight" style="text-align:center"><div class="ttl" style="font-size:22px">${n}</div><div class="mut">${l}</div></div>`;
+  const upcoming = d.filter((x) => x.duty_date >= td && !x.verified_at);
+  const waiting = [...asg, ...d].filter((x) => x.submitted_at && !x.verified_at);
+  return {
+    html: `${header(f.full_name, { sub: `${f.designation || 'Faculty'} · ${f.username}`, back: '/faculty', right: reportBtn('?on=tasks') })}
+<div class="pad stack" style="padding-bottom:90px">
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${stat(asg.filter((x) => !x.verified_at).length, 'Open work')}${stat(waiting.length, 'To verify')}${stat(upcoming.length, 'Duties ahead')}${stat(asg.filter((x) => x.verified_at).length + d.filter((x) => x.verified_at).length, 'Verified')}${stat(reg.length, 'Own tasks')}${stat(f.active ? 'Active' : 'Off', 'Login')}</div>
+<div class="card stack"><h2>Details</h2>${kv('Email', f.email)}${kv('Mobile', f.mobile)}${kv('Joining date', f.joining_date ? fmtDate(f.joining_date) : '')}${kv('Institution ID', f.faculty_inst_id)}${kv('AICTE ID', f.aicte_id)}${kv('AU COE no.', f.au_coe_no)}${kv('Affiliation no.', f.affiliation_no)}${kv('Aadhaar', f.aadhaar_last4 ? 'XXXX XXXX ' + f.aadhaar_last4 : '')}${kv('PAN', f.pan_last4 ? 'XXXXXX' + f.pan_last4 : '')}
+<div class="tools"><a href="#/faculty/${f.id}" class="btn sm sec" style="border:0;height:44px;padding:0">Edit</a><button id="rp">Reset password</button></div></div>
+<section><h2 style="margin-bottom:10px">Assigned work (${asg.length})</h2><div class="stack s10">${asg.length ? asg.slice(0, 15).map((x) => row('#/task/' + x.id, x.description, `${x.due_date ? 'due ' + fmtDateShort(x.due_date) + ' · ' : ''}${seenInfo(x)}`, statusChip(x.status))).join('') : '<div class="empty">No work assigned.</div>'}</div></section>
+<section><h2 style="margin-bottom:10px">Duties (${d.length})</h2><div class="stack s10">${d.length ? [...d].reverse().slice(0, 15).map((x) => row('#/duty/' + x.id, x.duty_type, `${fmtDateShort(x.duty_date)} · ${esc(x.place)}`, statusChip(x.status))).join('') : '<div class="empty">No duties.</div>'}</div></section>
+<section><h2 style="margin-bottom:10px">Own regular tasks (${reg.length})</h2><div class="stack s10">${reg.length ? reg.slice(0, 15).map((x) => row('#/task/' + x.id, x.description, `${fmtDateShort(x.task_date)}${x.task_type ? ' · ' + esc(x.task_type) : ''}`, statusChip(x.status))).join('') : '<div class="empty">Nothing logged yet.</div>'}</div></section></div>${nav('hod', '/faculty')}`,
+    bind(root) { $('#rp', root).addEventListener('click', () => resetPw(f)); },
+  };
+}
+
+const TITLES = /^(dr|mr|mrs|ms|prof|er)\.?$/i;
+function mkUsername(name, taken) {
+  const toks = name.toLowerCase().replace(/[^a-z0-9 .]/g, ' ').split(/[ .]+/).filter((x) => x && !TITLES.test(x));
+  let base = (toks.length > 1 ? toks.join('.') : toks[0] || 'faculty').slice(0, 26);
+  if (base.length < 3) base += 'fac';
+  let u = base, n = 1;
+  while (taken.has(u)) u = base + ++n;
+  taken.add(u);
+  return u;
+}
+
+export async function facultyBulk() {
+  const existing = new Set((await api.faculty(true)).map((f) => f.username.toLowerCase()));
+  return {
+    html: `${header('Bulk add faculty', { sub: 'Create many logins at once', back: '/faculty' })}
+<form id="f" class="pad stack" style="padding-bottom:24px">
+<div class="card stack"><h2>Paste faculty list</h2>
+<p class="mut" style="line-height:1.45">One faculty per line: <b>Name, Email, Mobile, Designation</b>. Only the name is required. Username and a temporary password are created automatically for each one. Other IDs can be added later with Edit.</p>
+<textarea id="list" rows="9" placeholder="Dr. A. Kumar, kumar@jjcet.ac.in, 9876543210, Associate Professor&#10;S. Meena, meena@jjcet.ac.in&#10;R. Divya" style="width:100%"></textarea>
+<div class="mut" id="cnt">0 faculty</div></div>
+<div id="m"></div><button class="btn" id="go">Create all logins</button><div id="out"></div></form>${nav('hod', '/faculty')}`,
+    bind(root) {
+      const ta = $('#list', root);
+      const parse = () => ta.value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [name, email, mobile, des] = l.split(',').map((x) => x.trim()); return { name, email, mobile, des }; }).filter((r) => r.name);
+      ta.addEventListener('input', () => { $('#cnt', root).textContent = parse().length + ' faculty'; });
+      $('#f', root).addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const rows = parse(); if (!rows.length) { toast('Add at least one name'); return; }
+        const b = $('#go', root); b.disabled = true; const done = [];
+        const out = $('#out', root);
+        const show = () => { out.innerHTML = `<div class="card stack" style="margin-top:14px"><h2>Created ${done.filter((x) => x.ok).length} of ${rows.length}</h2>${done.map((x) => `<div class="meta"><span>${esc(x.name)}</span><span>${x.ok ? esc(x.username) + ' / ' + esc(x.password) : '<b style="color:#b3261e">' + esc(x.err) + '</b>'}</span></div>`).join('')}${done.some((x) => x.ok) ? '<button type="button" class="btn sec" id="cp">Copy all logins</button>' : ''}</div>`; const cp = $('#cp', root); if (cp) cp.addEventListener('click', () => { copyText(done.filter((x) => x.ok).map((x) => `${x.name}\nUsername: ${x.username}\nPassword: ${x.password}`).join('\n\n')); toast('Copied'); }); };
+        for (const r of rows) {
+          const username = mkUsername(r.name, existing), password = genPassword();
+          try {
+            await api.admin('create_faculty', { full_name: r.name, designation: ['Assistant Professor', 'Associate Professor', 'Professor'].find((x) => x.toLowerCase() === (r.des || '').toLowerCase()) || 'Assistant Professor', email: r.email || '', mobile: r.mobile || '', joining_date: '', faculty_inst_id: '', aicte_id: '', au_coe_no: '', affiliation_no: '', aadhaar: '', pan: '', username, password, must_change_password: true });
+            done.push({ ok: true, name: r.name, username, password });
+          } catch (er) { done.push({ ok: false, name: r.name, err: er.message }); }
+          show();
+        }
+        b.disabled = false; b.textContent = 'Create more';
+        ta.value = ''; $('#cnt', root).textContent = '0 faculty';
       });
     },
   };

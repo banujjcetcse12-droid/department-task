@@ -1,6 +1,6 @@
 import { S, loadMe, sb } from './api.js';
 import { login, changePassword } from './v_auth.js';
-import { hodHome, work, duties, facultyList, facultyForm } from './v_hod.js';
+import { hodHome, work, duties, facultyList, facultyForm, facultyView, facultyBulk } from './v_hod.js';
 import { facHome, addTask, facDuties } from './v_fac.js';
 import { taskDetail, dutyDetail, reports } from './v_shared.js';
 import { esc } from './ui.js';
@@ -12,7 +12,7 @@ const routes = [
   R('/', (p) => (S.me.role === 'hod' ? hodHome(p) : facHome(p)), ['hod', 'faculty']),
   R('/work', work, ['hod']), R('/duties', (p) => (S.me.role === 'hod' ? duties(p) : facDuties(p)), ['hod', 'faculty']),
   R('/reports', reports, ['hod', 'faculty']),
-  R('/faculty', facultyList, ['hod']), R('/faculty/:id', facultyForm, ['hod']),
+  R('/faculty', facultyList, ['hod']), R('/faculty/bulk', facultyBulk, ['hod']), R('/faculty/:id', facultyForm, ['hod']), R('/faculty/:id/view', facultyView, ['hod']),
   R('/task/:id', taskDetail, ['hod', 'faculty']), R('/duty/:id', dutyDetail, ['hod', 'faculty']),
   R('/add', addTask, ['faculty']),
 ];
