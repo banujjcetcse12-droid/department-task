@@ -6,6 +6,9 @@ import { taskDetail, dutyDetail, reports } from './v_shared.js';
 import { esc } from './ui.js';
 
 const app = document.getElementById('app');
+const DEPT = 'Department of Computer Science and Engineering';
+const BRAND_HERO = `<div class="hero"><div class="hero-card"><img src="/logo.png" alt="JJ College of Engineering and Technology" width="280" height="87"></div><div class="hero-dept">${DEPT}</div></div>`;
+const BRAND_BAR = `<div class="brandbar"><img src="/logo.png" alt="JJ College of Engineering and Technology" width="132" height="41"><span>${DEPT}</span></div>`;
 const R = (pat, fn, roles) => ({ keys: pat.split('/').filter(Boolean), fn, roles });
 const routes = [
   R('/login', login), R('/change-password', changePassword, ['hod', 'faculty']),
@@ -43,7 +46,7 @@ async function render() {
   try {
     const v = await m.r.fn({ ...m.params, q });
     if (my !== token) return;
-    app.innerHTML = v.html; window.scrollTo(0, 0);
+    app.innerHTML = (path === '/login' ? BRAND_HERO : path === '/' ? BRAND_BAR : '') + v.html; window.scrollTo(0, 0);
     v.bind && v.bind(app);
   } catch (e) {
     if (my !== token) return;
