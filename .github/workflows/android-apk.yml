@@ -2,7 +2,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, dev]
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -15,7 +15,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL || 'https://dept-task-duty.vercel.app' }}
       - run: npx cap sync android
       - name: Build debug APK
         working-directory: android
