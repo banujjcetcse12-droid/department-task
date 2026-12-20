@@ -1,6 +1,6 @@
 import * as api from './api.js';
 import { S, PUBLIC_URL } from './api.js';
-import { $, $$, esc, header, nav, icon, chip, statusChip, fmtDate, fmtDateShort, fmtStamp, toast, copyText, ask, today, addDays, iso, row, reportBtn, genPassword } from './ui.js';
+import { $, $$, esc, header, nav, icon, chip, statusChip, fmtDate, fmtDateShort, fmtStamp, toast, copyText, ask, saveFile, today, addDays, iso, row, reportBtn, genPassword } from './ui.js';
 import { signOut } from './api.js';
 
 const seenInfo = (t) => (t.verified_at ? 'Verified' : t.submitted_at ? 'Awaiting verification' : t.seen_at ? 'Seen ' + fmtStamp(t.seen_at) : 'Not opened');
@@ -15,7 +15,7 @@ export async function hodHome() {
   return {
     html: `<header class="top"><div class="grow"><div class="mut" style="font-size:14px">Welcome</div><h1 style="font-size:24px">${esc(S.me.full_name)}</h1></div><button class="btn sec sm" id="out">Sign out</button></header>
 <div class="pad" style="gap:20px"><div class="grid2">${stat(open.length, 'Open tasks', 'color:var(--pri)')}${stat(open.filter((x) => x.due_date === td).length, 'Due today', 'color:var(--amb)')}${stat(d.filter((x) => x.duty_date >= td && x.duty_date <= wk).length, 'Duties this week')}${stat(t.filter((x) => x.verified_at).length, 'Verified', 'color:var(--grn)')}</div>
-<div class="grid3"><a class="btn sm" href="#/work" style="height:50px">Assign work</a><a class="btn sec sm" href="#/duties" style="height:50px">Assign duty</a><a class="btn sec sm" href="#/reports" style="height:50px">Report</a></div>
+<div class="grid2"><a class="btn sm" href="#/work" style="height:50px">Assign work</a><a class="btn sec sm" href="#/duties" style="height:50px">Assign duty</a><a class="btn sec sm" href="#/faculty" style="height:50px">Faculty dashboard</a><a class="btn sec sm" href="#/reports" style="height:50px">Report</a></div>
 ${toVerify.length ? `<section><h2 style="margin-bottom:10px">Waiting for your verification (${toVerify.length})</h2><div class="stack s10">${toVerify.map((x) => row((x.duty_type ? '#/duty/' : '#/task/') + x.id, x.description || x.duty_type, `${esc(x.faculty?.full_name)} · submitted ${fmtStamp(x.submitted_at)}`, chip('Verify', 'amb'))).join('')}</div></section>` : ''}
 <section><h2 style="margin-bottom:10px">Upcoming duties</h2><div class="stack s10">${upcoming.length ? upcoming.map((x) => row('#/duty/' + x.id, x.duty_type, `${fmtDateShort(x.duty_date)} · ${esc(x.place)} · ${esc(x.faculty?.full_name)}`, statusChip(x.status))).join('') : '<div class="empty">No upcoming duties.</div>'}</div></section>
 <section><h2 style="margin-bottom:10px">Work waiting</h2><div class="stack s10">${open.length ? open.slice(0, 5).map((x) => row('#/task/' + x.id, x.description, `${esc(x.faculty?.full_name)}${x.due_date ? ' · due ' + fmtDateShort(x.due_date) : ''} · ${seenInfo(x)}`, statusChip(x.status))).join('') : '<div class="empty">Nothing pending. Assign some work.</div>'}</div></section>
@@ -95,6 +95,17 @@ export async function duties() {
   };
 }
 
+const DETAIL_KEYS = ['email', 'mobile', 'joining_date', 'faculty_inst_id', 'aicte_id', 'au_coe_no', 'affiliation_no', 'aadhaar_last4', 'pan_last4'];
+const filled = (f) => DETAIL_KEYS.filter((k) => f[k]).length;
+
+async function exportFaculty(list) {
+  const XLSX = await import('xlsx');
+  const rows = list.map((f) => ({ Name: f.full_name, Username: f.username, Designation: f.designation || '', Email: f.email || '', Mobile: f.mobile || '', 'Joining date': f.joining_date || '', 'Institution ID': f.faculty_inst_id || '', 'AICTE ID': f.aicte_id || '', 'AU COE no': f.au_coe_no || '', 'Affiliation no': f.affiliation_no || '', Aadhaar: f.aadhaar_last4 ? 'XXXX XXXX ' + f.aadhaar_last4 : '', PAN: f.pan_last4 ? 'XXXXXX' + f.pan_last4 : '', Login: f.active ? 'Active' : 'Disabled' }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Faculty');
+  const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  await saveFile(`faculty-details-${today()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Blob([out]));
+}
+
 export async function facultyList() {
   const list = await api.faculty(true);
   const st = { q: '', f: 'all' };
@@ -104,11 +115,16 @@ export async function facultyList() {
       const box = $('#box', root);
       const draw = () => {
         const rows = list.filter((f) => (st.f === 'all' || (st.f === 'active') === f.active) && (`${f.full_name} ${f.username}`).toLowerCase().includes(st.q.toLowerCase()));
-        box.innerHTML = `<input id="q" type="search" placeholder="Search by name or username" aria-label="Search faculty" value="${esc(st.q)}">
+        const nAct = list.filter((f) => f.active).length, nInc = list.filter((f) => filled(f) < DETAIL_KEYS.length).length;
+        box.innerHTML = `<div class="grid2"><div class="card tight stat"><b>${list.length}</b><span class="mut">Total faculty</span></div><div class="card tight stat"><b style="color:var(--grn)">${nAct}</b><span class="mut">Active logins</span></div><div class="card tight stat"><b style="color:var(--amb)">${nInc}</b><span class="mut">Details incomplete</span></div><div class="card tight stat"><b>${list.length - nAct}</b><span class="mut">Disabled</span></div></div>
+<button class="btn sec" id="xp">Download all faculty details (Excel)</button>
+<input id="q" type="search" placeholder="Search by name or username" aria-label="Search faculty" value="${esc(st.q)}">
 <div class="row wrap" style="justify-content:flex-start;gap:8px">${['all', 'active', 'disabled'].map((k) => `<button class="pill f ${st.f === k ? 'on' : ''}" data-f="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
 <div class="stack s10">${rows.length ? rows.map((f) => `<div class="card tight stack" style="gap:6px"><div class="row" style="align-items:flex-start"><a href="#/faculty/${f.id}/view" style="color:inherit"><div class="ttl">${esc(f.full_name)}</div><div class="mut" style="margin-top:2px">${esc(f.designation || '')}</div></a>${f.active ? chip('Active', 'grn') : chip('Disabled', 'amb')}</div>
 <div class="mut">Username: <b style="color:var(--ink)">${esc(f.username)}</b></div>
+<div class="row" style="justify-content:flex-start;gap:8px">${filled(f) === DETAIL_KEYS.length ? chip('Details complete', 'grn') : chip('Details ' + filled(f) + '/' + DETAIL_KEYS.length, 'amb')}<a href="#/faculty/${f.id}" style="font-size:13px;font-weight:600">${filled(f) === DETAIL_KEYS.length ? 'View' : 'Enter details'}</a></div>
 <div class="tools"><a href="#/faculty/${f.id}/view" class="btn sm sec" style="border:0;height:44px;padding:0">Dashboard</a><a href="#/faculty/${f.id}" class="btn sm sec" style="border:0;height:44px;padding:0">Edit</a><button data-r="${f.id}">Reset password</button><button data-a="${f.id}">${f.active ? 'Disable login' : 'Enable login'}</button></div></div>`).join('') : '<div class="empty">No faculty found.</div>'}</div>`;
+        $('#xp', box).addEventListener('click', async () => { try { await exportFaculty(list); } catch (e) { toast(e.message); } });
         const q = $('#q', box); q.addEventListener('input', () => { st.q = q.value; const p = q.selectionStart; draw(); const n = $('#q', box); n.focus(); n.setSelectionRange(p, p); });
         $$('[data-f]', box).forEach((b) => b.addEventListener('click', () => { st.f = b.dataset.f; draw(); }));
         $$('[data-r]', box).forEach((b) => b.addEventListener('click', () => resetPw(list.find((f) => f.id === b.dataset.r))));
