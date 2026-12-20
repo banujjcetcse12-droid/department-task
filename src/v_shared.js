@@ -10,7 +10,7 @@ async function detail(kind, id) {
   const me = S.me, isHod = me.role === 'hod', mine = it.faculty_id === me.id;
   if (mine && !it.seen_at) api.markSeen(kind, id);
   if (mine && !it.fb_seen_at && (it.verified_at || it.returned_at)) api.markFeedbackSeen(kind, id);
-  const needsVerify = !isTask || it.kind === 'assigned';
+  const needsVerify = true;
   const awaiting = needsVerify && it.submitted_at && !it.verified_at;
   const sts = isTask ? ['Pending', 'In progress', 'Completed'] : ['Pending', 'Acknowledged', 'Completed'];
   const title = isTask ? it.description : it.duty_type;
@@ -81,15 +81,15 @@ export const dutyDetail = ({ id }) => detail('duties', id);
 export async function reports({ q }) {
   const me = S.me, isHod = me.role === 'hod';
   const fac = isHod ? await api.faculty(true) : [];
-  const st = { on: q.on === 'duties' ? 'duties' : 'tasks', kind: '', faculty: '', from: q.from || addDays(today(), -30), to: q.to || addDays(today(), 30), status: '', rows: null };
+  const st = { on: q.on === 'duties' ? 'duties' : 'tasks', kind: '', faculty: '', from: q.from || addDays(today(), -30), to: q.to || addDays(today(), 30), status: '', ver: isHod ? 'verified' : 'all', rows: null };
   const tcols = ['Date', 'Faculty', 'Description', 'Type', 'Assigned by', 'Due', 'Status', 'Remarks', 'Verified'];
   const dcols = ['Date', 'Faculty', 'Duty', 'Place', 'Status', 'Remarks', 'Verified'];
   const pill = (k, v, l) => `<button type="button" class="pill f ${st[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}">${l}</button>`;
   const statuses = st.on === 'tasks' ? ['Pending', 'In progress', 'Completed'] : ['Pending', 'Acknowledged', 'Completed'];
   const toRows = () => st.on === 'tasks'
-    ? st.rows.map((t) => [fmtDate(t.task_date), t.faculty?.full_name || '', t.description, t.kind === 'regular' ? 'Regular' : 'Assigned', t.assigned_by || 'Self', fmtDate(t.due_date), t.status, t.remarks || '', t.kind === 'regular' ? '-' : (t.verified_at ? 'Verified ' + fmtDate(t.verified_at) : 'Not yet')])
+    ? st.rows.map((t) => [fmtDate(t.task_date), t.faculty?.full_name || '', t.description, t.kind === 'regular' ? 'Regular' : 'Assigned', t.assigned_by || 'Self', fmtDate(t.due_date), t.status, t.remarks || '', t.verified_at ? 'Verified ' + fmtDate(t.verified_at) : 'Not yet'])
     : st.rows.map((d) => [fmtDate(d.duty_date), d.faculty?.full_name || '', d.duty_type, d.place, d.status, d.remarks || '', d.verified_at ? 'Verified ' + fmtDate(d.verified_at) : 'Not yet']);
-  const summary = () => `${st.on === 'tasks' ? 'Work report' : 'Duty report'} · ${fmtDate(st.from)} to ${fmtDate(st.to)}${st.kind ? ' · ' + st.kind : ''}${st.status ? ' · ' + st.status : ''}${st.faculty ? ' · ' + (fac.find((f) => f.id === st.faculty)?.full_name || '') : ''}`;
+  const summary = () => `${st.on === 'tasks' ? 'Work report' : 'Duty report'} · ${fmtDate(st.from)} to ${fmtDate(st.to)}${st.kind ? ' · ' + st.kind : ''}${st.status ? ' · ' + st.status : ''}${st.ver !== 'all' ? ' · ' + (st.ver === 'verified' ? 'HOD verified' : 'Not verified') : ''}${st.faculty ? ' · ' + (fac.find((f) => f.id === st.faculty)?.full_name || '') : ''}`;
   return {
     html: `${header('Reports', { sub: 'Filter, then generate', back: '/' })}<div class="pad" id="rp"></div>${nav(me.role, '/reports')}`,
     bind(root) {
@@ -103,6 +103,7 @@ export async function reports({ q }) {
 ${st.on === 'tasks' ? `<div><div class="l">Work type</div><div class="row wrap" style="justify-content:flex-start;gap:8px">${pill('kind', '', 'All')}${pill('kind', 'regular', 'Regular')}${pill('kind', 'assigned', 'Assigned')}</div></div>` : ''}
 ${isHod ? `<div><label class="l" for="rf">Faculty</label><select id="rf"><option value="">All faculty</option>${fac.map((f) => `<option value="${f.id}" ${st.faculty === f.id ? 'selected' : ''}>${esc(f.full_name)}</option>`).join('')}</select></div>` : ''}
 <div class="grid2"><div><label class="l" for="fr">From</label><input id="fr" type="date" value="${st.from}"></div><div><label class="l" for="to">To</label><input id="to" type="date" value="${st.to}"></div></div>
+<div><div class="l">HOD verification</div><div class="row wrap" style="justify-content:flex-start;gap:8px">${pill('ver', 'verified', 'Verified')}${pill('ver', 'pending', 'Not verified')}${pill('ver', 'all', 'All')}</div></div>
 <div><div class="l">Status</div><div class="row wrap" style="justify-content:flex-start;gap:8px">${pill('status', '', 'All')}${sts.map((s) => pill('status', s, s)).join('')}</div></div>
 <button class="btn" id="gen">Generate report</button></div>
 ${st.rows ? `<section><h2 style="margin-bottom:10px">Preview · ${rows.length} result${rows.length === 1 ? '' : 's'}</h2>
@@ -135,6 +136,7 @@ ${rows.length ? `<div class="grid2" style="margin-top:12px"><button class="btn s
         try {
           const f = { from: st.from, to: st.to, status: st.status || undefined, faculty_id: isHod ? (st.faculty || undefined) : me.id };
           if (st.on === 'tasks') { f.kind = st.kind || undefined; st.rows = await api.tasks(f); } else st.rows = await api.duties(f);
+          if (st.ver === 'verified') st.rows = st.rows.filter((x) => x.verified_at); else if (st.ver === 'pending') st.rows = st.rows.filter((x) => !x.verified_at);
         } catch (e) { toast(e.message); }
         draw();
       };

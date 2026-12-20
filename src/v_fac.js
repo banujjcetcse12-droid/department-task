@@ -8,7 +8,7 @@ export async function facHome() {
   const st = { tab: 'all' };
   const fresh = t.filter((x) => x.kind === 'assigned' && !x.seen_at && x.created_by !== S.me.id);
   const nextDuty = d.find((x) => x.duty_date >= today());
-  const fb = [...t.filter((x) => x.kind === 'assigned'), ...d].filter((x) => (x.verified_at || x.returned_at) && !x.fb_seen_at);
+  const fb = [...t, ...d].filter((x) => (x.verified_at || x.returned_at) && !x.fb_seen_at);
   const fbHref = (x) => (x.duty_type ? '#/duty/' : '#/task/') + x.id;
   const fbTitle = (x) => x.description || x.duty_type;
   const now = new Date();
